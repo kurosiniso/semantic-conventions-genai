@@ -1,0 +1,67 @@
+name: ollama-sync
+
+on:
+  push:
+    branches:
+      - tools/ollama-tooldefs-fix
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ollama-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'kurosiniso/semantic-conventions-genai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: feat/ollama-v3
+          fetch-depth: 0
+      - name: Merge upstream main
+        run: |
+          git config user.name "kurosiniso"
+          git config user.email "kurosiniso@users.noreply.github.com"
+          git remote add upstream https://github.com/open-telemetry/semantic-conventions-genai.git
+          git fetch upstream main
+          git merge --no-ff --no-commit upstream/main || true
+          git checkout upstream/main -- reference/README.md reference/reports reference/uv.lock
+          git add -A
+          UNMERGED="$(git diff --name-only --diff-filter=U)"
+          if [ -n "$UNMERGED" ]; then
+            echo "Unresolved conflicts:"
+            echo "$UNMERGED"
+            exit 1
+          fi
+          git commit -s -m "merge: sync feat/ollama-v3 with upstream main"
+      - name: Load shared version pins
+        id: versions
+        uses: ./.github/actions/load-version-pins
+      - name: Install Weaver
+        uses: open-telemetry/weaver/.github/actions/setup-weaver@f8e1b42fbd1e09df5263c26b7df6011eaafd454d
+        with:
+          version: '${{ steps.versions.outputs.weaver_version }}'
+      - uses: ./.github/actions/setup-reference-tooling
+      - name: Regenerate generated outputs
+        run: make generate-all
+      - name: Run ollama scenario strictly and refresh reports
+        working-directory: reference
+        run: |
+          uv run run-scenario ollama --strict
+          uv run --locked update-reports
+      - name: Commit and push
+        run: |
+          git config user.name "kurosiniso"
+          git config user.email "kurosiniso@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No regenerated changes to commit"
+          else
+            git commit -s -m "chore(reference/ollama): regenerate data.json, registry docs, and reports"
+          fi
+          git push origin feat/ollama-v3
