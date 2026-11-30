@@ -1,1 +1,45 @@
-bmFtZTogb2xsYW1hLWxvY2stcmVnZW4KCm9uOgogIHB1c2g6CiAgICBicmFuY2hlczoKICAgICAgLSB0b29scy9vbGxhbWEtdG9vbGRlZnMtZml4CgpwZXJtaXNzaW9uczoKICBjb250ZW50czogd3JpdGUKCmpvYnM6CiAgcmVnZW46CiAgICBydW5zLW9uOiB1YnVudHUtbGF0ZXN0CiAgICBzdGVwczoKICAgICAgLSBuYW1lOiBDaGVjayBvdXQgdGhlIFBSIGJyYW5jaAogICAgICAgIHVzZXM6IGFjdGlvbnMvY2hlY2tvdXRAdjQKICAgICAgICB3aXRoOgogICAgICAgICAgcmVmOiBmZWF0L29sbGFtYS12MwogICAgICAgICAgZmV0Y2gtZGVwdGg6IDAKICAgICAgICAgIHRva2VuOiAke3sgc2VjcmV0cy5HSVRIVUJfVE9LRU4gfX0KCiAgICAgIC0gbmFtZTogSW5zdGFsbCB1dgogICAgICAgIHVzZXM6IGFzdHJhbC1zaC9zZXR1cC11dkB2NQogICAgICAgIHdpdGg6CiAgICAgICAgICBweXRob24tdmVyc2lvbjogJzMuMTInCgogICAgICAtIG5hbWU6IFJlZ2VuZXJhdGUgdGhlIE9sbGFtYSBsb2NrZmlsZSBhZ2FpbnN0IHRoZSBjdXJyZW50IHNoYXJlZCByZXF1aXJlbWVudHMKICAgICAgICBydW46IHwKICAgICAgICAgIGdpdCBjb25maWcgdXNlci5uYW1lICJrdXJvc2luaXNvIgogICAgICAgICAgZ2l0IGNvbmZpZyB1c2VyLmVtYWlsICJrdXJvc2luaXNvQHVzZXJzLm5vcmVwbHkuZ2l0aHViLmNvbSIKICAgICAgICAgIGNkIHJlZmVyZW5jZS9zY2VuYXJpb3Mvb2xsYW1hCiAgICAgICAgICB1diBsb2NrCiAgICAgICAgICB1diBsb2NrIC0tY2hlY2sKICAgICAgICAgIGNkIC4uLy4uCiAgICAgICAgICBnaXQgZGlmZiAtLXN0YXQKICAgICAgICAgIGdpdCBhZGQgcmVmZXJlbmNlL3NjZW5hcmlvcy9vbGxhbWEvdXYubG9jawogICAgICAgICAgZ2l0IGNvbW1pdCAtcyAtbSAiY2hvcmUocmVmZXJlbmNlL29sbGFtYSk6IHJlZ2VuZXJhdGUgdXYubG9jayBhZ2FpbnN0IG9wZW50ZWxlbWV0cnkgMS40NS4yIgogICAgICAgICAgZ2l0IHB1c2ggb3JpZ2luIEhFQUQ6ZmVhdC9vbGxhbWEtdjMK
+name: ollama-lock-regen
+
+on:
+  push:
+    branches:
+      - tools/ollama-tooldefs-fix
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ollama-lock-regen
+  cancel-in-progress: false
+
+jobs:
+  regen:
+    if: github.repository == 'kurosiniso/semantic-conventions-genai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/ollama-v3
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+
+      - name: Regenerate the Ollama lockfile against the current shared requirements
+        run: |
+          git config user.name "kurosiniso"
+          git config user.email "kurosiniso@users.noreply.github.com"
+          cd reference/scenarios/ollama
+          uv lock
+          uv lock --check
+          cd ../..
+          git diff --stat
+          git add reference/scenarios/ollama/uv.lock
+          git commit -s -m "chore(reference/ollama): regenerate uv.lock against opentelemetry 1.45.2"
+          git push origin HEAD:feat/ollama-v3
