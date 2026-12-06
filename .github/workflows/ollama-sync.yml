@@ -1,0 +1,91 @@
+name: ollama-sync
+
+on:
+  push:
+    branches:
+      - tools/ollama-tooldefs-fix
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ollama-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'kurosiniso/semantic-conventions-genai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/ollama-v3
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch upstream main
+        run: |
+          git config user.name "kurosiniso"
+          git config user.email "kurosiniso@users.noreply.github.com"
+          git remote add upstream https://github.com/open-telemetry/semantic-conventions-genai.git
+          git fetch upstream main
+          git log --oneline -3 upstream/main
+
+      - name: Merge upstream main (resolve conflicts: PR-only paths keep ours, everything else takes theirs, regeneration rebuilds generated files)
+        run: |
+          set -o pipefail
+          echo "=== conflicting files before resolution ==="
+          git merge --no-ff --no-commit upstream/main || true
+          git diff --name-only --diff-filter=U | tee /tmp/conflicts.txt || true
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              reference/scenarios/ollama/*|docs/gen-ai/ollama.md)
+                echo "OURS: $f"
+                git checkout --ours -- "$f" 2>/dev/null || git rm -q -- "$f" 2>/dev/null || true
+                ;;
+              *)
+                echo "THEIRS: $f"
+                git checkout --theirs -- "$f" 2>/dev/null || git rm -q -- "$f" 2>/dev/null || true
+                ;;
+            esac
+            git add -- "$f" 2>/dev/null || true
+          done < /tmp/conflicts.txt
+          LEFT=$(git diff --name-only --diff-filter=U | wc -l)
+          echo "unmerged paths remaining: $LEFT"
+          [ "$LEFT" -eq 0 ]
+          git status --short | head -50
+          git commit -s -m "merge: sync feat/ollama-v3 with upstream main"
+
+      - name: Regenerate generated artifacts
+        run: |
+          make generate-all
+
+      - name: Re-lock the Ollama scenario if the shared requirements moved
+        run: |
+          uv lock --project reference/scenarios/ollama
+          git add reference/scenarios/ollama/uv.lock || true
+
+      - name: Verify the Ollama scenario still passes strictly
+        run: |
+          uv run run-scenario ollama --strict
+
+      - name: Regenerate reference reports
+        run: |
+          uv run --locked update-reports
+          git add reference/reports reference/README.md || true
+
+      - name: Commit and push
+        run: |
+          git diff --cached --stat
+          git commit -s -m "chore(reference/ollama): regenerate data.json, registry docs, and reports" || echo "nothing to commit"
+          git push origin HEAD:feat/ollama-v3
+          git log --oneline -4
