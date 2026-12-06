@@ -39,7 +39,7 @@ jobs:
           git fetch upstream main
           git log --oneline -3 upstream/main
 
-      - name: Merge upstream main (resolve conflicts: PR-only paths keep ours, everything else takes theirs, regeneration rebuilds generated files)
+      - name: Merge upstream main and resolve conflicts
         run: |
           set -o pipefail
           echo "=== conflicting files before resolution ==="
