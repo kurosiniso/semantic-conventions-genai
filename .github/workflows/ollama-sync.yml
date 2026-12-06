@@ -76,11 +76,11 @@ jobs:
 
       - name: Verify the Ollama scenario still passes strictly
         run: |
-          uv run run-scenario ollama --strict
+          (cd reference && uv run --frozen run-scenario ollama --strict)
 
       - name: Regenerate reference reports
         run: |
-          uv run --locked update-reports
+          (cd reference && uv run --locked update-reports)
           git add reference/reports reference/README.md || true
 
       - name: Commit and push
