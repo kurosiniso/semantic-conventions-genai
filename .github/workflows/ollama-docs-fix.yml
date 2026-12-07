@@ -1,0 +1,106 @@
+name: Ollama docs fix
+
+on:
+  push:
+    branches: [tools/ollama-tooldefs-fix]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ollama-docs-fix
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: feat/ollama-v3
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Configure git identity
+        run: |
+          git config user.name "kurosiniso"
+          git config user.email "kurosiniso@users.noreply.github.com"
+
+      - name: Patch the tool-call identifier wording
+        run: |
+          python3 - <<'PYEOF'
+          from pathlib import Path
+
+          B = chr(96)
+          NL = chr(10)
+          Q = chr(39)
+
+          doc = Path('docs/gen-ai/ollama.md')
+          text = doc.read_text()
+          key1 = 'output message; Ollama tool calls carry no' + NL + 'identifier, which the output message parts permit.'
+          rep1 = ('output message. Ollama' + Q + 's API defines an optional' + NL
+                  + 'tool-call identifier (' + B + 'ToolCall.ID' + B + ' in ' + B + 'api/types.go' + B + '), which instrumentations SHOULD' + NL
+                  + 'preserve as the part identifier when the server provides one, while the part schema also' + NL
+                  + 'permits omitting it. The reference mock omits the identifier and the current ollama-python' + NL
+                  + 'release does not expose the field, so the scenario records ' + B + 'tool_call' + B + ' parts without one.')
+          if text.count(key1) != 1:
+              raise SystemExit('doc pattern count is ' + str(text.count(key1)))
+          doc.write_text(text.replace(key1, rep1, 1))
+
+          scen = Path('reference/scenarios/ollama/scenario.py')
+          stext = scen.read_text()
+          key2 = '# Ollama tool calls carry no identifier, which the output' + NL + '                # message parts permit.'
+          rep2 = ('# The Ollama API defines an optional tool-call identifier' + NL
+                  + '                # (ToolCall.ID); the mock omits it and the current SDK release' + NL
+                  + '                # does not expose the field, so the part is recorded without an' + NL
+                  + '                # id, which the output message parts permit.')
+          if stext.count(key2) != 1:
+              raise SystemExit('scenario pattern count is ' + str(stext.count(key2)))
+          scen.write_text(stext.replace(key2, rep2, 1))
+          print('patched both files')
+          PYEOF
+
+      - name: Load shared version pins
+        id: versions
+        uses: ./.github/actions/load-version-pins
+
+      - name: Install Weaver
+        uses: open-telemetry/weaver/.github/actions/setup-weaver@f8e1b42fbd1e09df5263c26b7df6011eaafd454d
+        with:
+          version: '${{ steps.versions.outputs.weaver_version }}'
+
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "reference/**/uv.lock"
+
+      - uses: ./.github/actions/setup-reference-tooling
+
+      - name: Regenerate generated outputs
+        run: make generate-all
+
+      - name: Verify the wording survived generation
+        run: |
+          grep -q 'ToolCall.ID' docs/gen-ai/ollama.md || { echo 'docs wording lost in generation'; exit 1; }
+          grep -q 'ToolCall.ID' reference/scenarios/ollama/scenario.py || { echo 'scenario comment lost'; exit 1; }
+
+      - name: Run the Ollama scenario strictly
+        working-directory: reference
+        run: uv run run-scenario ollama --strict
+
+      - name: Regenerate status reports
+        working-directory: reference
+        run: uv run --locked update-reports
+
+      - name: Commit and push
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 1
+          fi
+          git commit -s -m "docs(reference/ollama): describe the optional Ollama tool-call identifier"
+          git push origin HEAD:feat/ollama-v3
