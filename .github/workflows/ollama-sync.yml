@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  workflows: write
 
 concurrency:
   group: ollama-sync
@@ -47,6 +46,16 @@ jobs:
             if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
               echo "Already up to date"
             fi
+          fi
+
+      - name: Keep workflow files at the pull request state
+        run: |
+          git checkout HEAD -- .github/workflows
+          added=$(git diff --cached --name-only --diff-filter=A -- .github/workflows || true)
+          if [ -n "$added" ]; then
+            echo "Removing newly added workflow files from the merge:"
+            echo "$added"
+            echo "$added" | xargs git rm -q -f --
           fi
 
       - name: Commit the merge
