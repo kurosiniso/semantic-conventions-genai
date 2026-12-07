@@ -81,6 +81,9 @@ jobs:
           ])
 
           keyD = NL.join([
+              '                event_attrs["gen_ai.input.messages"] = [',
+              '                    {"parts": [{"type": "text", "content": prompt}]}',
+              '                ]',
               '                event_attrs["gen_ai.output.messages"] = [',
               '                    {',
               '                        "role": "assistant",',
