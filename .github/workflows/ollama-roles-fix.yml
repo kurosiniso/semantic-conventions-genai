@@ -149,7 +149,7 @@ jobs:
 
       - name: Verify the patch survived generation
         run: |
-          grep -q '{"parts": [{"type": "text", "content": prompt}]}' reference/scenarios/ollama/scenario.py || { echo 'role patch lost'; exit 1; }
+          grep -qF '{"parts": [{"type": "text", "content": prompt}]}' reference/scenarios/ollama/scenario.py || { echo 'role patch lost'; exit 1; }
 
       - name: Run the Ollama scenario strictly
         working-directory: reference
