@@ -1,0 +1,95 @@
+name: Ollama sync
+
+on:
+  push:
+    branches: [tools/ollama-tooldefs-fix]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ollama-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: feat/ollama-v3
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Configure git identity
+        run: |
+          git config user.name "kurosiniso"
+          git config user.email "kurosiniso@users.noreply.github.com"
+
+      - name: Merge upstream main
+        run: |
+          git remote add upstream https://github.com/open-telemetry/semantic-conventions-genai.git
+          git fetch upstream main
+          git merge --no-ff --no-commit upstream/main || true
+          if git diff --name-only --diff-filter=U | grep -q .; then
+            git checkout upstream/main -- reference/README.md reference/reports
+            remaining=$(git diff --name-only --diff-filter=U || true)
+            if [ -n "$remaining" ]; then
+              echo "Unresolved conflicts:"
+              echo "$remaining"
+              exit 1
+            fi
+          else
+            if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+              echo "Already up to date"
+            fi
+          fi
+
+      - name: Commit the merge
+        run: |
+          if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+            git add -A
+            git commit -s -m "merge: sync feat/ollama-v3 with upstream main"
+          fi
+
+      - name: Load shared version pins
+        id: versions
+        uses: ./.github/actions/load-version-pins
+
+      - name: Install Weaver
+        uses: open-telemetry/weaver/.github/actions/setup-weaver@f8e1b42fbd1e09df5263c26b7df6011eaafd454d
+        with:
+          version: '${{ steps.versions.outputs.weaver_version }}'
+
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "reference/**/uv.lock"
+
+      - uses: ./.github/actions/setup-reference-tooling
+
+      - name: Regenerate generated outputs
+        run: make generate-all
+
+      - name: Run the Ollama scenario strictly
+        working-directory: reference
+        run: uv run run-scenario ollama --strict
+
+      - name: Regenerate status reports
+        working-directory: reference
+        run: uv run --locked update-reports
+
+      - name: Commit regeneration
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -s -m "chore(reference/ollama): regenerate after upstream sync"
+          fi
+
+      - name: Push to the PR branch
+        run: git push origin HEAD:feat/ollama-v3
