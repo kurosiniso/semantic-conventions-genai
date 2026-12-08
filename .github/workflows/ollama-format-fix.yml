@@ -1,0 +1,93 @@
+name: Ollama format fix
+
+on:
+  push:
+    branches: [tools/ollama-tooldefs-fix]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ollama-format-fix
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: feat/ollama-v3
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Configure git identity
+        run: |
+          git config user.name "kurosiniso"
+          git config user.email "kurosiniso@users.noreply.github.com"
+
+      - name: Collapse the event input block to the ruff format
+        run: |
+          python3 - <<'PYEOF'
+          from pathlib import Path
+
+          NL = chr(10)
+
+          scen = Path('reference/scenarios/ollama/scenario.py')
+          text = scen.read_text()
+
+          key = NL.join([
+              '            if _record_event_messages(mode):',
+              '                event_attrs["gen_ai.input.messages"] = [',
+              '                    {"parts": [{"type": "text", "content": prompt}]}',
+              '                ]',
+              '                event_attrs["gen_ai.output.messages"] = [',
+          ])
+          rep = NL.join([
+              '            if _record_event_messages(mode):',
+              '                event_attrs["gen_ai.input.messages"] = [{"parts": [{"type": "text", "content": prompt}]}]',
+              '                event_attrs["gen_ai.output.messages"] = [',
+          ])
+          n = text.count(key)
+          if n != 1:
+              raise SystemExit('patch pattern count is ' + str(n))
+          scen.write_text(text.replace(key, rep, 1))
+          print('patched')
+          PYEOF
+
+      - name: Load shared version pins
+        id: versions
+        uses: ./.github/actions/load-version-pins
+
+      - name: Install Weaver
+        uses: open-telemetry/weaver/.github/actions/setup-weaver@f8e1b42fbd1e09df5263c26b7df6011eaafd454d
+        with:
+          version: '${{ steps.versions.outputs.weaver_version }}'
+
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "reference/**/uv.lock"
+
+      - uses: ./.github/actions/setup-reference-tooling
+
+      - name: Check formatting
+        working-directory: reference
+        run: uv tool run --from ruff ruff format --check src scenarios
+
+      - name: Run the Ollama scenario strictly
+        working-directory: reference
+        run: uv run run-scenario ollama --strict
+
+      - name: Commit and push
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 1
+          fi
+          git commit -s -m "style(reference/ollama): collapse the event input assignment per ruff format"
+          git push origin HEAD:feat/ollama-v3
