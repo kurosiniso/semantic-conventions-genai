@@ -110,7 +110,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          cutoff=$(date -u -d "$LOOKBACK_HOURS ago" '+%Y-%m-%dT%H:%M:%SZ')
+          cutoff=$(date -u -d "$LOOKBACK_HOURS hours ago" '+%Y-%m-%dT%H:%M:%SZ')
           reported=$(mktemp)
           bodyfile=$(mktemp)
           report=$(mktemp)
