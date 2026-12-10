@@ -1,4 +1,4 @@
-name: Watch upstream PR 700
+name: Watch upstream PR 700 and the stabilization wave
 
 on:
   schedule:
@@ -95,3 +95,50 @@ jobs:
 
           gh pr comment "$FORK_PR" --body-file "$bodyfile"
           echo "Posted update to fork PR #$FORK_PR."
+
+  wave:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      UPSTREAM_REPO: open-telemetry/semantic-conventions-genai
+      FORK_PR: "1"
+      LOOKBACK_HOURS: "24"
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Detect newly merged stabilization wave PRs
+        run: |
+          set -euo pipefail
+
+          cutoff=$(date -u -d "$LOOKBACK_HOURS ago" '+%Y-%m-%dT%H:%M:%SZ')
+          reported=$(mktemp)
+          bodyfile=$(mktemp)
+          report=$(mktemp)
+
+          # Previously reported wave ids live in this PR's comments
+          gh pr view "$FORK_PR" --json comments --jq '.comments[].body' > "$reported" || true
+
+          # PRs labeled "stabilization wave" merged upstream within the lookback
+          query="repo:$UPSTREAM_REPO is:pr is:merged label:\"stabilization wave\" merged:>=$cutoff"
+          items=$(gh api -X GET search/issues -f q="$query" -f per_page=50 2>/dev/null \
+            | jq -r '.items[]? | select(.number != 700) | "wave:\(.number)\tMERGED upstream: #\(.number) \(.title) (merged \(.pull_request.merged_at // "unknown")) - a sync of feat/ollama-v3 with upstream main keeps the Ollama PR current. \(.html_url)"') || true
+
+          while IFS=$'\t' read -r id desc; do
+            [ -z "$id" ] && continue
+            if grep -qF "[id:$id]" "$reported"; then continue; fi
+            printf -- '- [id:%s] %s\n' "$id" "$desc" >> "$report"
+          done <<< "$items"
+
+          if [ ! -s "$report" ]; then
+            echo "No newly merged stabilization wave PRs since $cutoff (after dedup)."
+            exit 0
+          fi
+
+          {
+            echo "New stabilization wave merges detected upstream:"
+            echo ""
+            cat "$report"
+          } > "$bodyfile"
+
+          gh pr comment "$FORK_PR" --body-file "$bodyfile"
+          echo "Posted wave update to fork PR #$FORK_PR."
