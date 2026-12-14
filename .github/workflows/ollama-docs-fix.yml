@@ -34,7 +34,7 @@ jobs:
           python3 - <<'PYEOF'
           import pathlib
 
-          p = pathlib.Path("docs/gen-ai/ocrllama.md")
+          p = pathlib.Path("docs/gen-ai/ollama.md")
           text = p.read_text()
           old = 'It is a subset of `prompt_eval_count`, consistent\nwith the generic convention that `gen_ai.usage.cache_read.input_tokens` is included in\n`gen_ai.usage.input_tokens`.'
           new = 'The server reports it as a subset of `prompt_eval_count`: the [usage\ndocumentation](https://docs.ollama.com/api/usage) defines `prompt_eval_count` as\nthe number of input tokens in the prompt, and `prompt_eval_cached_count` as the\nnumber of prompt tokens read from the cache. This is consistent with the\ngeneric convention that `gen_ai.usage.cache_read.input_tokens` is included in\n`gen_ai.usage.input_tokens`.'
@@ -45,8 +45,8 @@ jobs:
 
       - name: Grep guards
         run: |
-          grep -qF 'usage documentation](https://docs.ollama.com/api/usage)' docs/gen-ai/ocrllama.md
-          ! grep -qF 'It is a subset of `prompt_eval_count`, consistent' docs/gen-ai/ocrllama.md
+          grep -qF 'usage documentation](https://docs.ollama.com/api/usage)' docs/gen-ai/ollama.md
+          ! grep -qF 'It is a subset of `prompt_eval_count`, consistent' docs/gen-ai/ollama.md
 
       - name: Load shared version pins
         id: versions
@@ -68,7 +68,7 @@ jobs:
         run: make generate-all
 
       - name: Verify the citation survived regeneration
-        run: grep -qF 'usage documentation](https://docs.ollama.com/api/usage)' docs/gen-ai/ocrllama.md
+        run: grep -qF 'usage documentation](https://docs.ollama.com/api/usage)' docs/gen-ai/ollama.md
 
       - name: Run the Ollama scenario strictly
         working-directory: reference
