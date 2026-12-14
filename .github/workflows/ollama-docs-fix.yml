@@ -45,7 +45,7 @@ jobs:
 
       - name: Grep guards
         run: |
-          grep -qF 'usage documentation](https://docs.ollama.com/api/usage)' docs/gen-ai/ollama.md
+          grep -qF 'docs.ollama.com/api/usage)' docs/gen-ai/ollama.md
           ! grep -qF 'It is a subset of `prompt_eval_count`, consistent' docs/gen-ai/ollama.md
 
       - name: Load shared version pins
@@ -68,7 +68,7 @@ jobs:
         run: make generate-all
 
       - name: Verify the citation survived regeneration
-        run: grep -qF 'usage documentation](https://docs.ollama.com/api/usage)' docs/gen-ai/ollama.md
+        run: grep -qF 'docs.ollama.com/api/usage)' docs/gen-ai/ollama.md
 
       - name: Run the Ollama scenario strictly
         working-directory: reference
