@@ -1,0 +1,85 @@
+name: Ollama docs fix
+
+on:
+  push:
+    branches: [tools/ollama-tooldefs-fix]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ollama-sync
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: feat/ollama-v3
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Configure git identity
+        run: |
+          git config user.name "kurosiniso"
+          git config user.email "kurosiniso@users.noreply.github.com"
+
+      - name: Patch the cached-token paragraph
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+
+          p = pathlib.Path("docs/gen-ai/ocrllama.md")
+          text = p.read_text()
+          old = 'It is a subset of `prompt_eval_count`, consistent\nwith the generic convention that `gen_ai.usage.cache_read.input_tokens` is included in\n`gen_ai.usage.input_tokens`.'
+          new = 'The server reports it as a subset of `prompt_eval_count`: the [usage\ndocumentation](https://docs.ollama.com/api/usage) defines `prompt_eval_count` as\nthe number of input tokens in the prompt, and `prompt_eval_cached_count` as the\nnumber of prompt tokens read from the cache. This is consistent with the\ngeneric convention that `gen_ai.usage.cache_read.input_tokens` is included in\n`gen_ai.usage.input_tokens`.'
+          count = text.count(old)
+          assert count == 1, "anchor count is " + str(count)
+          p.write_text(text.replace(old, new))
+          PYEOF
+
+      - name: Grep guards
+        run: |
+          grep -qF 'usage documentation](https://docs.ollama.com/api/usage)' docs/gen-ai/ocrllama.md
+          ! grep -qF 'It is a subset of `prompt_eval_count`, consistent' docs/gen-ai/ocrllama.md
+
+      - name: Load shared version pins
+        id: versions
+        uses: ./.github/actions/load-version-pins
+
+      - name: Install Weaver
+        uses: open-telemetry/weaver/.github/actions/setup-weaver@f8e1b42fbd1e09df5263c26b7df6011eaafd454d
+        with:
+          version: '${{ steps.versions.outputs.weaver_version }}'
+
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "reference/**/uv.lock"
+
+      - uses: ./.github/actions/setup-reference-tooling
+
+      - name: Regenerate the model docs
+        run: make generate-all
+
+      - name: Verify the citation survived regeneration
+        run: grep -qF 'usage documentation](https://docs.ollama.com/api/usage)' docs/gen-ai/ocrllama.md
+
+      - name: Run the Ollama scenario strictly
+        working-directory: reference
+        run: uv run run-scenario ollama --strict
+
+      - name: Commit and push
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 1
+          fi
+          git commit -s -m "docs(reference/ollama): cite the Ollama usage documentation for the cached-token subset"
+          git push origin HEAD:feat/ollama-v3
