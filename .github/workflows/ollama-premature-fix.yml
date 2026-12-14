@@ -1,18 +1,89 @@
 name: Ollama coverage fix
 
-# One-shot maintenance workflow: currently inert. Re-arm it by restoring the
-# push trigger and the embedded patch payload from the git history of this
-# branch when another scripted change to the reference scenario is needed.
-
 on:
+  push:
+    branches: [tools/ollama-tooldefs-fix]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: ollama-premature-fix
+  cancel-in-progress: false
 
 jobs:
-  noop:
+  fix:
     runs-on: ubuntu-latest
-    if: false
+    timeout-minutes: 30
     steps:
-      - run: echo "inert"
+      - name: Check out the PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: feat/ollama-v3
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Configure git identity
+        run: |
+          git config user.name "kurosiniso"
+          git config user.email "kurosiniso@users.noreply.github.com"
+
+      - name: Write the patch script
+        run: |
+          echo 'aW1wb3J0IHBhdGhsaWIKaW1wb3J0IHN5cwoKcCA9IHBhdGhsaWIuUGF0aCgicmVmZXJlbmNlL3NjZW5hcmlvcy9vbGxhbWEvc2NlbmFyaW8ucHkiKQp0ID0gcC5yZWFkX3RleHQoKQoKb2xkID0gJycnICAgICAgICAgICAgICAgIHJhaXNlIFJ1bnRpbWVFcnJvcihmInJ1bl9jaGF0X3Jlc3BvbnNlX2Vycm9yIGV4cGVjdGVkIG9sbGFtYS5SZXNwb25zZUVycm9yLCBnb3Qge3R5cGUoZXhjKS5fX25hbWVfX30iKQonJycKbmV3ID0gJycnICAgICAgICAgICAgICAgIHJhaXNlIFJ1bnRpbWVFcnJvcigKICAgICAgICAgICAgICAgICAgICBmInJ1bl9jaGF0X3Jlc3BvbnNlX2Vycm9yIGV4cGVjdGVkIG9sbGFtYS5SZXNwb25zZUVycm9yLCBnb3Qge3R5cGUoZXhjKS5fX25hbWVfX30iCiAgICAgICAgICAgICAgICApIGZyb20gZXhjCicnJwpjb3VudCA9IHQuY291bnQob2xkKQppZiBjb3VudCAhPSAxOgogICAgcHJpbnQoZiJBTkNIT1IgRkFJTDoge2NvdW50fSBvY2N1cnJlbmNlcyIpCiAgICBzeXMuZXhpdCgxKQpwLndyaXRlX3RleHQodC5yZXBsYWNlKG9sZCwgbmV3KSkKcHJpbnQoIlBBVENIIE9LIikK' > /tmp/patch.b64
+          base64 -d /tmp/patch.b64 > /tmp/patch.py
+          python3 -c "import ast; ast.parse(open('/tmp/patch.py').read())"
+          echo '1275d796ed3fe92af5be4938235de7f85a6be2a5b49041cc9d95bfd6ef93c2a8  /tmp/patch.py' | sha256sum -c -
+
+      - name: Apply the patch
+        run: python3 /tmp/patch.py
+
+      - name: Grep guards
+        run: |
+          grep -qF 'got {type(exc).__name__}"' reference/scenarios/ollama/scenario.py
+          grep -qF ') from exc' reference/scenarios/ollama/scenario.py
+
+      - name: Load shared version pins
+        id: versions
+        uses: ./.github/actions/load-version-pins
+
+      - name: Install Weaver
+        uses: open-telemetry/weaver/.github/actions/setup-weaver@f8e1b42fbd1e09df5263c26b7df6011eaafd454d
+        with:
+          version: '${{ steps.versions.outputs.weaver_version }}'
+
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "reference/**/uv.lock"
+
+      - uses: ./.github/actions/setup-reference-tooling
+
+      - name: Regenerate the generated docs
+        run: make generate-all
+
+      - name: Check lint and formatting
+        working-directory: reference
+        run: |
+          uv run --frozen --extra dev ruff check scenarios/ollama/scenario.py
+          uv run --frozen --extra dev ruff format --check scenarios/ollama/scenario.py
+
+      - name: Run the Ollama scenario strictly
+        working-directory: reference
+        run: uv run --locked run-scenario ollama --strict
+
+      - name: Regenerate the reference reports
+        working-directory: reference
+        run: uv run --locked update-reports
+
+      - name: Commit and push
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "COVERAGE_FIX=no changes - patch produced no diff"
+            exit 1
+          fi
+          git diff --cached --stat
+          git commit -s -m "fix(reference/ollama): chain the response-error guard to the caught exception" -m "ruff B904 requires a raise inside an except clause to chain the active exception; the response-error guard now re-raises with from exc."
+          git push origin HEAD:feat/ollama-v3
