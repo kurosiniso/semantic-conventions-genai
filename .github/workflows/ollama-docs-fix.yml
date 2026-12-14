@@ -1,14 +1,95 @@
 name: Ollama docs fix
 
 on:
+  push:
+    branches: [tools/ollama-tooldefs-fix]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: ollama-sync
+  cancel-in-progress: false
 
 jobs:
   fix:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - name: Inert placeholder
-        run: echo "One-shot docs fix workflow; intentionally inert between uses."
+      - name: Check out the PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: feat/ollama-v3
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Configure git identity
+        run: |
+          git config user.name "kurosiniso"
+          git config user.email "kurosiniso@users.noreply.github.com"
+
+      - name: Patch the failure-path documentation
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          
+          docs = pathlib.Path("docs/gen-ai/ollama.md")
+          text = docs.read_text()
+          old = "(`premature_stream_close` in the reference scenario) alongside the duration.\n\nWhen the caller closes or disposes of the stream before its final chunk,"
+          new = "(`premature_stream_close` in the reference scenario) alongside the duration.\n\nWhen the operation fails through an exception, `error.type` records the canonical\nname of the exception raised by the client library: a refused connection reports\n`ConnectError`, a non-2xx status is collapsed by `ollama-python` into\n`ResponseError`, and a mid-stream transport failure reports the transport\nexception raised at that point. The names follow the client library's exception\nhierarchy, so the reference conformance suite pins only the deterministic\n`ResponseError` case and asserts presence for the transport-dependent ones.\n\nWhen the caller closes or disposes of the stream before its final chunk,"
+          count = text.count(old)
+          assert count == 1, "docs anchor count is " + str(count)
+          docs.write_text(text.replace(old, new))
+          
+          readme = pathlib.Path("reference/scenarios/ollama/README.md")
+          rtext = readme.read_text()
+          rold = "exception event. The run fails if a failure-path call does not raise."
+          rnew = "exception event. On these paths `error.type` records the canonical name of the\nexception raised by the client library, so the conformance suite asserts presence\nrather than pinning the transport-dependent name; the HTTP 500 case is the\ndeterministic exception and is pinned as `ResponseError`. The run fails if a\nfailure-path call does not raise."
+          rcount = rtext.count(rold)
+          assert rcount == 1, "readme anchor count is " + str(rcount)
+          readme.write_text(rtext.replace(rold, rnew))
+          PYEOF
+
+      - name: Grep guards
+        run: |
+          grep -qF 'collapsed by `ollama-python` into' docs/gen-ai/ollama.md
+          grep -qF 'pinned as `ResponseError`' reference/scenarios/ollama/README.md
+
+      - name: Load shared version pins
+        id: versions
+        uses: ./.github/actions/load-version-pins
+
+      - name: Install Weaver
+        uses: open-telemetry/weaver/.github/actions/setup-weaver@f8e1b42fbd1e09df5263c26b7df6011eaafd454d
+        with:
+          version: '${{ steps.versions.outputs.weaver_version }}'
+
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "reference/**/uv.lock"
+
+      - uses: ./.github/actions/setup-reference-tooling
+
+      - name: Regenerate the model docs
+        run: make generate-all
+
+      - name: Verify the additions survived regeneration
+        run: |
+          grep -qF 'collapsed by `ollama-python` into' docs/gen-ai/ollama.md
+          grep -qF 'pinned as `ResponseError`' reference/scenarios/ollama/README.md
+
+      - name: Run the Ollama scenario strictly
+        working-directory: reference
+        run: uv run run-scenario ollama --strict
+
+      - name: Commit and push
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 1
+          fi
+          git commit -s -m "docs(reference/ollama): describe the error.type values on the SDK failure paths"
+          git push origin HEAD:feat/ollama-v3
