@@ -1,91 +1,16 @@
+# One-shot workflow, inert after use. Re-arm by restoring a previous version
+# from this file's history before pushing to the scratch branch.
 name: Ollama chunk metrics fix
 
 on:
-  push:
-    branches: [tools/ollama-tooldefs-fix]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
-concurrency:
-  group: ollama-premature-fix
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
   fix:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out the PR branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: feat/ollama-v3
-          fetch-depth: 0
-          persist-credentials: true
-
-      - name: Configure git identity
-        run: |
-          git config user.name "kurosiniso"
-          git config user.email "kurosiniso@users.noreply.github.com"
-
-      - name: Write the patch script
-        run: |
-          echo 'aW1wb3J0IHBhdGhsaWIKaW1wb3J0IHN5cwoKCmRlZiBhcHBseShwYXRoLCBvbGQsIG5ldywgY291bnQ9MSk6CiAgICBwID0gcGF0aGxpYi5QYXRoKHBhdGgpCiAgICB0ZXh0ID0gcC5yZWFkX3RleHQoKQogICAgZm91bmQgPSB0ZXh0LmNvdW50KG9sZCkKICAgIGlmIGZvdW5kICE9IGNvdW50OgogICAgICAgIHN5cy5leGl0KGYiQU5DSE9SIE1JU01BVENIIGluIHtwYXRofTogZXhwZWN0ZWQge2NvdW50fSwgZm91bmQge2ZvdW5kfSBmb3I6IHtvbGRbOjgwXSFyfSIpCiAgICBwLndyaXRlX3RleHQodGV4dC5yZXBsYWNlKG9sZCwgbmV3KSkKICAgIHByaW50KGYicGF0Y2hlZCB7cGF0aH06IHtvbGRbOjYwXSFyfSIpCgoKU0NFTkFSSU8gPSAicmVmZXJlbmNlL3NjZW5hcmlvcy9vbGxhbWEvc2NlbmFyaW8ucHkiCgojIFAxOiBkb2NzdHJpbmcgLSB0aGUgaGlzdG9ncmFtcyBhcmUgcmVjb3JkZWQgYXMgZWFjaCBjaHVuayBhcnJpdmVzLgphcHBseSgKICAgIFNDRU5BUklPLAogICAgJycnICAgIGB0aW1lX3RvX2ZpcnN0X2NodW5rYCBhbmQgYHRpbWVfcGVyX291dHB1dF9jaHVua2AgaGlzdG9ncmFtcyBhcmUgcmVjb3JkZWQKICAgIGZyb20gdGhlIGNodW5rIGFycml2YWwgdGltZXMsIGFsc28gb24gYSBmYWlsZWQgc3RyZWFtIHdoZW4gYSBjaHVuawogICAgYXJyaXZlZCwgYW5kIHRoZSB1c2FnZSBjb3VudHMgYW5kIHRoZSBuYXRpdmUgT2xsYW1hIHRpbWluZ3MgYXJlIHJlYWQgZnJvbScnJywKICAgICcnJyAgICBgdGltZV90b19maXJzdF9jaHVua2AgYW5kIGB0aW1lX3Blcl9vdXRwdXRfY2h1bmtgIGhpc3RvZ3JhbXMgYXJlIHJlY29yZGVkCiAgICBhcyBlYWNoIGNodW5rIGFycml2ZXMsIGFsc28gb24gYSBmYWlsZWQgc3RyZWFtLCBhbmQgdGhlIHVzYWdlIGNvdW50cyBhbmQKICAgIHRoZSBuYXRpdmUgT2xsYW1hIHRpbWluZ3MgYXJlIHJlYWQgZnJvbScnJywKKQoKIyBQMjogcmVjb3JkIHRoZSBjaHVuayBoaXN0b2dyYW1zIGluc2lkZSB0aGUgbG9vcCwgYXMgZWFjaCBjaHVuayBhcnJpdmVzLgphcHBseSgKICAgIFNDRU5BUklPLAogICAgJycnICAgICAgICAgICAgICAgIGlmIF9jaHVua19oYXNfb3V0cHV0KG1lc3NhZ2UpOgogICAgICAgICAgICAgICAgICAgICMgQSBjaHVuayBpcyBhIGRlY29kZWQgc3RyZWFtIGV2ZW50IGNhcnJ5aW5nIG5ldywKICAgICAgICAgICAgICAgICAgICAjIG5vbi1lbXB0eSBvdXRwdXQ6IHRleHQsIHJlYXNvbmluZywgb3IgdG9vbC1jYWxsIG5hbWVzCiAgICAgICAgICAgICAgICAgICAgIyBvciBhcmd1bWVudHMsIHBlciB0aGUgY2h1bmsgZGVmaW5pdGlvbi4KICAgICAgICAgICAgICAgICAgICBjaHVua190aW1lcy5hcHBlbmQocGVyZl9jb3VudGVyKCkpJycnLAogICAgJycnICAgICAgICAgICAgICAgIGlmIF9jaHVua19oYXNfb3V0cHV0KG1lc3NhZ2UpOgogICAgICAgICAgICAgICAgICAgICMgQSBjaHVuayBpcyBhIGRlY29kZWQgc3RyZWFtIGV2ZW50IGNhcnJ5aW5nIG5ldywKICAgICAgICAgICAgICAgICAgICAjIG5vbi1lbXB0eSBvdXRwdXQ6IHRleHQsIHJlYXNvbmluZywgb3IgdG9vbC1jYWxsIG5hbWVzCiAgICAgICAgICAgICAgICAgICAgIyBvciBhcmd1bWVudHMsIHBlciB0aGUgY2h1bmsgZGVmaW5pdGlvbi4KICAgICAgICAgICAgICAgICAgICBjaHVua190aW1lcy5hcHBlbmQocGVyZl9jb3VudGVyKCkpCiAgICAgICAgICAgICAgICAgICAgY2h1bmtfbWV0cmljX2F0dHJpYnV0ZXMgPSB7CiAgICAgICAgICAgICAgICAgICAgICAgICJnZW5fYWkub3BlcmF0aW9uLm5hbWUiOiAiY2hhdCIsCiAgICAgICAgICAgICAgICAgICAgICAgICJnZW5fYWkucHJvdmlkZXIubmFtZSI6ICJvbGxhbWEiLAogICAgICAgICAgICAgICAgICAgICAgICAiZ2VuX2FpLnJlcXVlc3QubW9kZWwiOiByZXF1ZXN0X21vZGVsLAogICAgICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgICAgICAgICBpZiBob3N0OgogICAgICAgICAgICAgICAgICAgICAgICBjaHVua19tZXRyaWNfYXR0cmlidXRlc1sic2VydmVyLmFkZHJlc3MiXSA9IGhvc3QKICAgICAgICAgICAgICAgICAgICBpZiBwb3J0IGlzIG5vdCBOb25lOgogICAgICAgICAgICAgICAgICAgICAgICBjaHVua19tZXRyaWNfYXR0cmlidXRlc1sic2VydmVyLnBvcnQiXSA9IHBvcnQKICAgICAgICAgICAgICAgICAgICBpZiBzdHJlYW1fbW9kZWw6CiAgICAgICAgICAgICAgICAgICAgICAgIGNodW5rX21ldHJpY19hdHRyaWJ1dGVzWyJnZW5fYWkucmVzcG9uc2UubW9kZWwiXSA9IHN0cmVhbV9tb2RlbAogICAgICAgICAgICAgICAgICAgIGlmIGxlbihjaHVua190aW1lcykgPT0gMToKICAgICAgICAgICAgICAgICAgICAgICAgIyBUaGUgbWV0cmljcyBub3RlIHJlcXVpcmVzIHRoZSBmaXJzdC1jaHVuayBwb2ludCB0bwogICAgICAgICAgICAgICAgICAgICAgICAjIGJlIHJlcG9ydGVkIHdoZW4gdGhhdCBjaHVuayBpcyByZWNlaXZlZCwgbm90IHdoZW4KICAgICAgICAgICAgICAgICAgICAgICAgIyB0aGUgaXRlcmF0aW9uIGVuZHMuCiAgICAgICAgICAgICAgICAgICAgICAgIF90aW1lX3RvX2ZpcnN0X2NodW5rLnJlY29yZChjaHVua190aW1lc1swXSAtIHN0YXJ0ZWRfYXQsIGNodW5rX21ldHJpY19hdHRyaWJ1dGVzKQogICAgICAgICAgICAgICAgICAgIGVsc2U6CiAgICAgICAgICAgICAgICAgICAgICAgIF90aW1lX3Blcl9vdXRwdXRfY2h1bmsucmVjb3JkKGNodW5rX3RpbWVzWy0xXSAtIGNodW5rX3RpbWVzWy0yXSwgY2h1bmtfbWV0cmljX2F0dHJpYnV0ZXMpJycnLAopCgojIFAzOiB0aGUgZmFpbHVyZSBoYW5kbGVyIG5vIGxvbmdlciByZWNvcmRzIHRoZSBjaHVuayBoaXN0b2dyYW1zLgphcHBseSgKICAgIFNDRU5BUklPLAogICAgJycnICAgICAgICAgICAgICAgICMgVGhlIHN0cmVhbWluZyBjaHVuayBoaXN0b2dyYW1zIGFyZSByZWNvcmRlZCB3aGVuZXZlciBhCiAgICAgICAgICAgICAgICAjIGNodW5rIGFycml2ZWQsIGluY2x1ZGluZyBvbiBhIGZhaWxlZCBzdHJlYW0sIHBlciB0aGVpcgogICAgICAgICAgICAgICAgIyByZXF1aXJlbWVudHMuIFRoZSBtZXRyaWMgcmVmaW5lbWVudCBjYXJyaWVzIG5vIGVycm9yLnR5cGU6CiAgICAgICAgICAgICAgICAjIHRoZXNlIHBvaW50cyByZWNvcmQgY2h1bmsgbGF0ZW5jaWVzLCBub3QgdGhlIGZhaWx1cmUuCiAgICAgICAgICAgICAgICBjaHVua19tZXRyaWNfYXR0cmlidXRlcyA9IHsKICAgICAgICAgICAgICAgICAgICAiZ2VuX2FpLm9wZXJhdGlvbi5uYW1lIjogImNoYXQiLAogICAgICAgICAgICAgICAgICAgICJnZW5fYWkucHJvdmlkZXIubmFtZSI6ICJvbGxhbWEiLAogICAgICAgICAgICAgICAgICAgICJnZW5fYWkucmVxdWVzdC5tb2RlbCI6IHJlcXVlc3RfbW9kZWwsCiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICBpZiBob3N0OgogICAgICAgICAgICAgICAgICAgIGNodW5rX21ldHJpY19hdHRyaWJ1dGVzWyJzZXJ2ZXIuYWRkcmVzcyJdID0gaG9zdAogICAgICAgICAgICAgICAgaWYgcG9ydCBpcyBub3QgTm9uZToKICAgICAgICAgICAgICAgICAgICBjaHVua19tZXRyaWNfYXR0cmlidXRlc1sic2VydmVyLnBvcnQiXSA9IHBvcnQKICAgICAgICAgICAgICAgIGlmIHN0cmVhbV9tb2RlbDoKICAgICAgICAgICAgICAgICAgICBjaHVua19tZXRyaWNfYXR0cmlidXRlc1siZ2VuX2FpLnJlc3BvbnNlLm1vZGVsIl0gPSBzdHJlYW1fbW9kZWwKICAgICAgICAgICAgICAgIF90aW1lX3RvX2ZpcnN0X2NodW5rLnJlY29yZChjaHVua190aW1lc1swXSAtIHN0YXJ0ZWRfYXQsIGNodW5rX21ldHJpY19hdHRyaWJ1dGVzKQogICAgICAgICAgICAgICAgZm9yIHByZXZpb3VzLCBjdXJyZW50IGluIHBhaXJ3aXNlKGNodW5rX3RpbWVzKToKICAgICAgICAgICAgICAgICAgICBfdGltZV9wZXJfb3V0cHV0X2NodW5rLnJlY29yZChjdXJyZW50IC0gcHJldmlvdXMsIGNodW5rX21ldHJpY19hdHRyaWJ1dGVzKScnJywKICAgICcnJyAgICAgICAgICAgICAgICAjIFRoZSBzdHJlYW1pbmcgY2h1bmsgaGlzdG9ncmFtcyB3ZXJlIGFscmVhZHkgcmVjb3JkZWQgYXMKICAgICAgICAgICAgICAgICMgZWFjaCBjaHVuayBhcnJpdmVkIGluc2lkZSB0aGUgbG9vcCwgc28gbm90aGluZyBpcyByZWNvcmRlZAogICAgICAgICAgICAgICAgIyBoZXJlOiB0aGUgY2h1bmsgbGF0ZW5jeSBwb2ludHMgY2Fycnkgbm8gZmFpbHVyZSBtYXJraW5nLAogICAgICAgICAgICAgICAgIyBhbmQgdGhlIGVycm9yIGlzIGNhcnJpZWQgYnkgdGhlIHNwYW4sIHRoZSBkdXJhdGlvbiBhbmQKICAgICAgICAgICAgICAgICMgcGVyLW9wZXJhdGlvbiB0b2tlbiBoaXN0b2dyYW1zLCBhbmQgdGhlIGV4Y2VwdGlvbiBldmVudC4nJycsCikKCiMgUDQ6IHRoZSBzdWNjZXNzIGFuZCBwcmVtYXR1cmUtZW5kIHBhdGhzIG5vIGxvbmdlciByZWNvcmQgdGhlIGNodW5rIGhpc3RvZ3JhbXMuCmFwcGx5KAogICAgU0NFTkFSSU8sCiAgICAnJycgICAgICAgICAgICBpZiBjaHVua190aW1lczoKICAgICAgICAgICAgICAgICMgVGhlIHN0cmVhbWluZyBjaHVuayBoaXN0b2dyYW1zIGZvbGxvdyB0aGUgY2h1bmsgZGVmaW5pdGlvbgogICAgICAgICAgICAgICAgIyBvZiBnZW5fYWkucmVzcG9uc2UudGltZV90b19maXJzdF9jaHVuayBhbmQgYXJlIG9ubHkKICAgICAgICAgICAgICAgICMgcmVjb3JkZWQgd2hlbiB0aGUgc3RyZWFtIGRlbGl2ZXJlZCBjaHVua3Mgd2l0aCBvdXRwdXQuCiAgICAgICAgICAgICAgICBfdGltZV90b19maXJzdF9jaHVuay5yZWNvcmQoY2h1bmtfdGltZXNbMF0gLSBzdGFydGVkX2F0LCBtZXRyaWNfYXR0cmlidXRlcykKICAgICAgICAgICAgICAgIGZvciBwcmV2aW91cywgY3VycmVudCBpbiBwYWlyd2lzZShjaHVua190aW1lcyk6CiAgICAgICAgICAgICAgICAgICAgX3RpbWVfcGVyX291dHB1dF9jaHVuay5yZWNvcmQoY3VycmVudCAtIHByZXZpb3VzLCBtZXRyaWNfYXR0cmlidXRlcyknJycsCiAgICAnJycgICAgICAgICAgICAjIFRoZSBzdHJlYW1pbmcgY2h1bmsgaGlzdG9ncmFtcyB3ZXJlIHJlY29yZGVkIGFzIGVhY2ggY2h1bmsKICAgICAgICAgICAgIyBhcnJpdmVkIGluc2lkZSB0aGUgbG9vcCwgc28gbm90aGluZyBpcyByZWNvcmRlZCBoZXJlOyB0aGUKICAgICAgICAgICAgIyBwcmVtYXR1cmUtZW5kIGVycm9yLnR5cGUgaXMgY2FycmllZCBieSB0aGUgZHVyYXRpb24gYW5kCiAgICAgICAgICAgICMgcGVyLW9wZXJhdGlvbiB0b2tlbiBoaXN0b2dyYW1zIG9ubHkuJycnLAopCgojIFA1OiB0aGUgcGFpcndpc2UgaGVscGVyIGlzIG5vIGxvbmdlciB1c2VkLgphcHBseSgKICAgIFNDRU5BUklPLAogICAgJycnZnJvbSBodHRwLnNlcnZlciBpbXBvcnQgQmFzZUhUVFBSZXF1ZXN0SGFuZGxlciwgVGhyZWFkaW5nSFRUUFNlcnZlcgpmcm9tIGl0ZXJ0b29scyBpbXBvcnQgcGFpcndpc2UKZnJvbSB0aW1lIGltcG9ydCBwZXJmX2NvdW50ZXInJycsCiAgICAnJydmcm9tIGh0dHAuc2VydmVyIGltcG9ydCBCYXNlSFRUUFJlcXVlc3RIYW5kbGVyLCBUaHJlYWRpbmdIVFRQU2VydmVyCmZyb20gdGltZSBpbXBvcnQgcGVyZl9jb3VudGVyJycnLAopCgpwcmludCgiQUxMIFBBVENIRVMgQVBQTElFRCIpCg==' > /tmp/patch.b64
-          base64 -d /tmp/patch.b64 > /tmp/patch.py
-          python3 -c "import ast; ast.parse(open('/tmp/patch.py').read())"
-          echo "12cd3f4f80144de3fa6399a6a949d79789d74a63701da2964853dbf4f5cee158  /tmp/patch.py" | sha256sum -c -
-
-      - name: Apply the patch
-        run: python3 /tmp/patch.py
-
-      - name: Grep guards
-        run: |
-          grep -qF 'chunk_times[-1] - chunk_times[-2]' reference/scenarios/ollama/scenario.py
-          grep -qF 'as each chunk arrives' reference/scenarios/ollama/scenario.py
-          grep -qF 'were already recorded as' reference/scenarios/ollama/scenario.py
-          if grep -qF 'from itertools import pairwise' reference/scenarios/ollama/scenario.py; then
-            echo "GUARD: the pairwise import is still present"
-            exit 1
-          fi
-      - name: Load shared version pins
-        id: versions
-        uses: ./.github/actions/load-version-pins
-
-      - name: Install Weaver
-        uses: open-telemetry/weaver/.github/actions/setup-weaver@f8e1b42fbd1e09df5263c26b7df6011eaafd454d
-        with:
-          version: '${{ steps.versions.outputs.weaver_version }}'
-
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
-        with:
-          enable-cache: true
-          cache-dependency-glob: "reference/**/uv.lock"
-
-      - uses: ./.github/actions/setup-reference-tooling
-
-      - name: Regenerate the generated docs
-        run: make generate-all
-
-      - name: Check the formatting
-        working-directory: reference
-        run: uv run --frozen --extra dev ruff format --check scenarios/ollama/scenario.py
-
-      - name: Run the Ollama scenario strictly
-        working-directory: reference
-        run: uv run --locked run-scenario ollama --strict
-
-      - name: Regenerate the reference reports
-        working-directory: reference
-        run: uv run --locked update-reports
-
-      - name: Commit and push
-        run: |
-          git add -A
-          if git diff --cached --quiet; then
-            echo "CHUNK_METRICS_FIX=no changes - patch produced no diff"
-            exit 1
-          fi
-          git diff --cached --stat
-          git commit -s -m "fix(reference/ollama): record the streaming chunk metrics as each chunk arrives" -m "The metrics note requires gen_ai.client.inference.time_to_first_chunk to be reported when the first chunk is received, and time_per_output_chunk for each chunk received after the first one; the scenario captured the timestamps in the loop but emitted the histogram points only after the iteration ended or in the failure handler, delaying the points on long-running streams. Record both histograms inside the streaming loop as each chunk arrives, matching the openai-agents reference pattern; this also removes the incidental error.type from the premature-close chunk points, so every chunk latency point carries no failure marking."
-          git push origin HEAD:feat/ollama-v3
+      - name: Inert
+        run: echo "This workflow has already served its purpose; restore a previous version to re-arm it."
