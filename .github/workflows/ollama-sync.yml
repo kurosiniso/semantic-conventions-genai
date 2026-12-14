@@ -47,8 +47,11 @@ jobs:
 
       - name: Resolve generated file overlap
         run: |
-          git checkout upstream/main -- reference/README.md reference/reports
+          git checkout upstream/main -- reference/README.md reference/reports docs/gen-ai/README.md
           git checkout HEAD -- .github/workflows
+          awk 'BEGIN { i = 0 } { print } /^\* \[AWS Bedrock\]\(\/docs\/gen-ai\/aws-bedrock\.md\)$/ && i == 0 { print "* [Ollama](/docs/gen-ai/ollama.md)"; i = 1 }' docs/README.md > docs/README.md.new
+          mv docs/README.md.new docs/README.md
+          grep -q '^\* \[Ollama\](/docs/gen-ai/ollama.md)$' docs/README.md
           if git diff --name-only --diff-filter=U | grep -q .; then
             echo "unexpected unmerged paths remain after resolution"
             git diff --name-only --diff-filter=U
@@ -78,6 +81,9 @@ jobs:
 
       - name: Regenerate the model docs
         run: make generate-all
+
+      - name: Verify the Ollama row survived regeneration
+        run: grep -q '^\* \[Ollama\](/docs/gen-ai/ollama.md)$' docs/README.md
 
       - name: Run the Ollama scenario strictly
         working-directory: reference
