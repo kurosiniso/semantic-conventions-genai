@@ -1,63 +1,14 @@
 name: Ollama docs fix
 
 on:
-  push:
-    branches: [tools/ollama-tooldefs-fix]
   workflow_dispatch:
 
 permissions:
-  contents: write
-
-concurrency:
-  group: ollama-sync
-  cancel-in-progress: false
+  contents: read
 
 jobs:
   fix:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
-      - name: Check out the PR branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: feat/ollama-v3
-          fetch-depth: 0
-          persist-credentials: true
-
-      - name: Configure git identity
-        run: |
-          git config user.name "kurosiniso"
-          git config user.email "kurosiniso@users.noreply.github.com"
-
-      - name: Deduplicate the Ollama row
-        run: |
-          python3 - <<'PYEOF'
-          import pathlib
-          
-          p = pathlib.Path("docs/README.md")
-          text = p.read_text()
-          row = "* [Ollama](/docs/gen-ai/ollama.md)"
-          count = text.count(row)
-          assert count == 2, "expected exactly 2 ollama rows, found " + str(count)
-          first = text.index(row)
-          rest = text[first + len(row):]
-          assert row in rest, "expected a second occurrence"
-          second = first + len(row) + rest.index(row)
-          deduped = text[:second].rstrip("\n") + text[second + len(row):]
-          assert deduped.count(row) == 1, "dedup failed"
-          p.write_text(deduped)
-          PYEOF
-
-      - name: Grep guards
-        run: |
-          test "$(grep -cF '* [Ollama](/docs/gen-ai/ollama.md)' docs/README.md)" -eq 1
-
-      - name: Commit and push
-        run: |
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-            exit 1
-          fi
-          git commit -s -m "docs: remove the duplicated Ollama row from the central README"
-          git push origin HEAD:feat/ollama-v3
+      - name: Inert placeholder
+        run: echo "One-shot docs fix workflow; intentionally inert between uses."
