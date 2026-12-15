@@ -1,8 +1,6 @@
 name: Ollama reports regen
 
 on:
-  push:
-    branches: [tools/ollama-tooldefs-fix]
   workflow_dispatch:
 
 permissions:
