@@ -1,7 +1,9 @@
 name: Ollama full regen
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - tools/ollama-tooldefs-fix
 
 permissions:
   contents: write
