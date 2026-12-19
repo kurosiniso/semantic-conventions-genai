@@ -1,0 +1,53 @@
+name: Ollama lock regen
+
+on:
+  push:
+    branches:
+      - tools/ollama-tooldefs-fix
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ollama-lock-regen
+  cancel-in-progress: false
+
+jobs:
+  regen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: feat/ollama-v3
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Configure git identity
+        run: |
+          git config user.name "kurosiniso"
+          git config user.email "kurosiniso@users.noreply.github.com"
+
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+
+      - name: Regenerate the ollama scenario lockfile
+        run: uv lock --project reference/scenarios/ollama
+
+      - name: Verify the lockfile has the correct OTel version
+        run: |
+          grep -A 1 'name = "opentelemetry-api"$' reference/scenarios/ollama/uv.lock | grep 'version = "1.46.2"'
+
+      - name: Commit the lockfile regeneration
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git commit -s -m "chore(reference/ollama): regenerate uv.lock for OTel 1.46.2"
+
+      - name: Push to the PR branch
+        run: git push origin HEAD:feat/ollama-v3
