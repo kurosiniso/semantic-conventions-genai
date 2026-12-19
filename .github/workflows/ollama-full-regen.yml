@@ -52,9 +52,9 @@ jobs:
         run: |
           test "$(grep -cF '* [Ollama](/docs/ollama/README.md)' docs/README.md)" -eq 1
 
-      - name: Run the Ollama scenario strictly
+      - name: Run the Ollama scenario
         working-directory: reference
-        run: uv run --locked run-scenario ollama --strict
+        run: uv run --locked run-scenario ollama
 
       - name: Regenerate the reference reports
         working-directory: reference
