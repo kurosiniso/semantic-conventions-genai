@@ -1,18 +1,19 @@
 # Client Inference Exception Event
 
-> **[Semantic Convention](../../docs/gen-ai/client-inference.md#event-gen_aiclientinferenceexception)**
+> **[Semantic Convention](../../docs/gen-ai/registry/events/gen_ai.client.inference.exception.md)**
 
 ## Conditionally Required
 
 | Attribute | Supporting Libraries |
 | --- | --- |
-| exception.message | [openai] |
-| exception.type | [openai] |
+| exception.message | [ollama], [openai] |
+| exception.type | [ollama], [openai] |
 
 ## Recommended
 
 | Attribute | Supporting Libraries |
 | --- | --- |
-| exception.stacktrace | [openai] |
+| exception.stacktrace | [ollama], [openai] |
 
+[ollama]: ../scenarios/ollama/scenario.py
 [openai]: ../scenarios/openai/scenario.py
