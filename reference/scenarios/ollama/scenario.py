@@ -2216,91 +2216,66 @@ def run_chat_streaming_failure():
 
 
 def main():
-    print("=== Reference Implementation: Ollama ===")
+    mode = os.environ.get("OLLAMA_SCENARIO_MODE", "both")
+    assert mode in ("success", "failure", "both"), f"Invalid mode: {mode}"
+
+    print(f"=== Reference Implementation: Ollama (mode: {mode}) ===")
 
     metric_reader = InMemoryMetricReader()
     tp, lp, mp = setup_otel(metric_views=_metric_views(), metric_readers=(metric_reader,))
-    # NO instrument() call - reference implementation only
 
     client = ollama.Client(host=MOCK_BASE_URL)
 
-    run_chat(client, MOCK_BASE_URL)
-    # The tool-call scenarios run in both directions of the content capture
-    # configuration: SPAN_AND_EVENT records the definitions on the span (and
-    # on the event), while the default EVENT_ONLY runs prove the span stays
-    # free of them while the operation details events carry them.
-    run_chat_with_tools(client, MOCK_BASE_URL, capture_mode="SPAN_AND_EVENT")
-    run_chat_with_tools(client, MOCK_BASE_URL, seed=51)
-    run_chat_formatted(client, MOCK_BASE_URL)
-    run_chat_streaming(client, MOCK_BASE_URL)
-    # The span content capture modes are exercised with explicit per-call
-    # overrides: SPAN_ONLY records the messages on the span only, and
-    # SPAN_AND_EVENT on both the span and the operation details event; the
-    # mid-stream failure run below also uses SPAN_AND_EVENT, so its partial
-    # output is captured on the span and copied to the exception event.
-    run_chat(client, MOCK_BASE_URL, capture_mode="SPAN_ONLY", seed=46)
-    run_chat(client, MOCK_BASE_URL, capture_mode="SPAN_AND_EVENT", seed=47)
-    run_embed(client, MOCK_BASE_URL)
-    run_text_completion()
-    run_chat_cached_prompt()
-    run_chat_streaming_tools()
-    run_chat_streaming_tools(seed=52, capture_mode=None)
-    run_chat_streaming_failure()
-    # The premature-close run covers the no-exception end of the streaming
-    # failure spectrum: the mock ends the HTTP response cleanly without the
-    # final done chunk, so the finish reason falls back to "error" and the
-    # span is marked ERROR with error.type, without any exception path.
-    run_chat_streaming_premature_close()
-    # The caller-close run covers the interrupted end of the streaming
-    # spectrum: the caller stops consuming the stream after the first chunk
-    # with output, so per the finish-reason guidance the generation ends in
-    # the "interrupted" state without being marked as a failure.
-    run_chat_streaming(client, MOCK_BASE_URL, caller_close_after=1, seed=55)
-    # The response-error run covers the HTTP error status of the failure
-    # spectrum: the scenario-local mock rejects the request with a 500, so
-    # the SDK raises ollama.ResponseError and error.type records its
-    # canonical exception type name.
-    run_chat_response_error()
-    # The negative-num_predict run covers the sentinel rule: Ollama uses
-    # negative num_predict values as sentinels (-1 requests unlimited
-    # generation), so gen_ai.request.max_tokens stays unset on the span and
-    # the operation details event while the other request options are still
-    # recorded.
-    run_chat(client, MOCK_BASE_URL, num_predict=-1, seed=56, label="chat completion with negative num_predict sentinel")
+    if mode in ("success", "both"):
+        run_chat(client, MOCK_BASE_URL)
+        run_chat_with_tools(client, MOCK_BASE_URL, capture_mode="SPAN_AND_EVENT")
+        run_chat_with_tools(client, MOCK_BASE_URL, seed=51)
+        run_chat_formatted(client, MOCK_BASE_URL)
+        run_chat_streaming(client, MOCK_BASE_URL)
+        run_chat(client, MOCK_BASE_URL, capture_mode="SPAN_ONLY", seed=46)
+        run_chat(client, MOCK_BASE_URL, capture_mode="SPAN_AND_EVENT", seed=47)
+        run_embed(client, MOCK_BASE_URL)
+        run_text_completion()
+        run_chat_cached_prompt()
+        run_chat_streaming_tools()
+        run_chat_streaming_tools(seed=52, capture_mode=None)
+        run_chat_streaming_failure()
+        run_chat_streaming_premature_close()
+        run_chat_streaming(client, MOCK_BASE_URL, caller_close_after=1, seed=55)
+        run_chat_response_error()
+        run_chat(client, MOCK_BASE_URL, num_predict=-1, seed=56, label="chat completion with negative num_predict sentinel")
 
-    # The failure paths point the SDK at a server that accepts no
-    # connections: error spans, exception events, and zero-valued metrics are
-    # recorded and the SDK exception is re-raised; text completion exercises
-    # the same path.
-    failing_client = ollama.Client(host=UNREACHABLE_BASE_URL)
-    for operation in (run_chat, run_embed, run_text_completion):
-        _require_failure(operation, failing_client, UNREACHABLE_BASE_URL)
+    if mode in ("failure", "both"):
+        failing_client = ollama.Client(host=UNREACHABLE_BASE_URL)
+        for operation in (run_chat, run_embed, run_text_completion):
+            _require_failure(operation, failing_client, UNREACHABLE_BASE_URL)
 
-    # Verify the load_duration metric: the mock server returns
-    # load_duration=100000000 ns (0.1 s), and the scenario records the
-    # converted value in seconds. Assert the metric was recorded with
-    # the expected value and attributes, and that error.type is absent.
-    metrics_data = metric_reader.get_metrics_data()
-    load_duration_points = []
-    if metrics_data is not None:
-        for resource in metrics_data.resource_metrics:
-            for scope in resource.scope_metrics:
-                for metric in scope.metrics:
-                    if metric.name == "ollama.client.inference.load_duration":
-                        load_duration_points.extend(metric.data.data_points)
-    assert load_duration_points, "load_duration metric was not recorded"
-    for point in load_duration_points:
-        assert point.count >= 1, f"Expected at least 1 sample, got {point.count}"
-        # Each mock response returns 100000000 ns = 0.1 s
-        expected_sum = point.count * 0.1
-        assert math.isclose(point.sum, expected_sum, abs_tol=1e-9), f"Expected sum~={expected_sum}, got {point.sum}"
-        attrs = point.attributes
-        assert attrs.get("gen_ai.provider.name") == "ollama", (
-            f"Expected provider.name=ollama, got {attrs.get('gen_ai.provider.name')}"
-        )
-        assert "gen_ai.operation.name" in attrs, f"Missing gen_ai.operation.name in {attrs}"
-        assert "error.type" not in attrs, f"error.type should not be on load_duration metric: {attrs}"
-    print(f"load_duration metric verified: {len(load_duration_points)} data point(s)")
+    if mode in ("success", "both"):
+        metrics_data = metric_reader.get_metrics_data()
+        load_duration_points = []
+        if metrics_data is not None:
+            for resource in metrics_data.resource_metrics:
+                for scope in resource.scope_metrics:
+                    for metric in scope.metrics:
+                        if metric.name == "ollama.client.inference.load_duration":
+                            load_duration_points.extend(metric.data.data_points)
+        assert load_duration_points, "load_duration metric was not recorded"
+
+        operations_seen = set()
+        for point in load_duration_points:
+            attrs = point.attributes
+            op_name = attrs.get("gen_ai.operation.name")
+            assert op_name is not None
+            operations_seen.add(op_name)
+            assert point.count >= 1
+            expected_sum = point.count * 0.1
+            assert math.isclose(point.sum, expected_sum, abs_tol=1e-9)
+            assert attrs.get("gen_ai.provider.name") == "ollama"
+            assert "error.type" not in attrs
+
+        expected_operations = {"chat", "embeddings", "text_completion"}
+        assert expected_operations.issubset(operations_seen)
+        print(f"load_duration verified: {len(load_duration_points)} points")
 
     flush_and_shutdown(tp, lp, mp)
 

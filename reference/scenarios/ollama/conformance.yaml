@@ -10,78 +10,25 @@ env:
   OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT: EVENT_ONLY
 
 scenarios:
-  reference:
-    run: uv run --frozen --python 3.12 --project . python scenario.py
+  success:
+    run: env OLLAMA_SCENARIO_MODE=success uv run --frozen --python 3.12 --project . python scenario.py
     expected_violations:
       - id: genai_expected_attribute_missing
         context:
           operation: chat
           missing_attribute: gen_ai.response.id
-        reason: Ollama's API does not return a response id, so the reference implementation cannot set gen_ai.response.id.
-      - id: genai_expected_attribute_missing
-        context:
-          operation: chat
-          missing_attribute: gen_ai.response.model
-        reason: The failure-path chat operations point the SDK at a server that accepts no connections or reject the request with an HTTP error status, so no successful response exists and the span cannot carry gen_ai.response.model.
-      - id: genai_expected_attribute_missing
-        context:
-          operation: chat
-          missing_attribute: gen_ai.usage.input_tokens
-        reason: The failure-path, premature-close, and caller-close chat operations point the SDK at a server that accepts no connections, reject the request with an HTTP error status, drop the connection mid-stream, end the stream cleanly without the final chunk, or are closed by the caller before the final chunk, so no token usage is returned and the span cannot carry gen_ai.usage.input_tokens.
-      - id: genai_expected_attribute_missing
-        context:
-          operation: chat
-          missing_attribute: gen_ai.usage.output_tokens
-        reason: The failure-path, premature-close, and caller-close chat operations point the SDK at a server that accepts no connections, reject the request with an HTTP error status, drop the connection mid-stream, end the stream cleanly without the final chunk, or are closed by the caller before the final chunk, so no token usage is returned and the span cannot carry gen_ai.usage.output_tokens.
+        reason: Ollama's API does not return a response id.
       - id: genai_expected_attribute_missing
         context:
           operation: embeddings
           missing_attribute: gen_ai.request.encoding_formats
-        reason: Ollama's embed API does not accept an encoding format parameter and always returns float32 embeddings, so the reference implementation cannot set gen_ai.request.encoding_formats.
-      - id: genai_expected_attribute_missing
-        context:
-          operation: embeddings
-          missing_attribute: gen_ai.embeddings.dimension.count
-        reason: The failure-path embeddings operation points the SDK at a server that accepts no connections, so the operation fails before any embedding vector exists and the span cannot carry gen_ai.embeddings.dimension.count.
-      - id: genai_expected_attribute_missing
-        context:
-          operation: embeddings
-          missing_attribute: gen_ai.response.model
-        reason: The failure-path embeddings operation points the SDK at a server that accepts no connections, so the operation fails before any response exists and the span cannot carry gen_ai.response.model.
-      - id: genai_expected_attribute_missing
-        context:
-          operation: embeddings
-          missing_attribute: gen_ai.usage.input_tokens
-        reason: The failure-path embeddings operation points the SDK at a server that accepts no connections, so no token usage is returned and the span cannot carry gen_ai.usage.input_tokens.
+        reason: Ollama's embed API does not accept an encoding format parameter.
       - id: genai_expected_attribute_missing
         context:
           operation: text_completion
           missing_attribute: gen_ai.response.id
-        reason: Ollama's API does not return a response id, so the reference implementation cannot set gen_ai.response.id.
-      - id: genai_expected_attribute_missing
-        context:
-          operation: text_completion
-          missing_attribute: gen_ai.response.model
-        reason: The failure-path text completion operation points the SDK at a server that accepts no connections, so the operation fails before any response exists and the span cannot carry gen_ai.response.model.
-      - id: genai_expected_attribute_missing
-        context:
-          operation: text_completion
-          missing_attribute: gen_ai.usage.input_tokens
-        reason: The failure-path text completion operation points the SDK at a server that accepts no connections, so no token usage is returned and the span cannot carry gen_ai.usage.input_tokens.
-      - id: genai_expected_attribute_missing
-        context:
-          operation: text_completion
-          missing_attribute: gen_ai.usage.output_tokens
-        reason: The failure-path text completion operation points the SDK at a server that accepts no connections, so no token usage is returned and the span cannot carry gen_ai.usage.output_tokens.
+        reason: Ollama's API does not return a response id.
     spans:
-      # Every chat span that succeeds carries the same request options and the
-      # same mock response timings, so the Ollama refinement attributes are
-      # asserted once for all eleven scenarios (basic, tool call, formatted,
-      # streaming, streaming tool call, the two span content capture modes,
-      # the two default-EVENT_ONLY tool-call runs, the cached prompt-token
-      # chat, and the negative num_predict chat); the successful finish
-      # reason keeps the mid-stream failure span out, now that the stream
-      # identifies the model before the connection drops.
       - match:
           attributes:
             gen_ai.operation.name: chat
@@ -221,64 +168,6 @@ scenarios:
       - match:
           attributes:
             gen_ai.operation.name: chat
-            gen_ai.request.seed: 49
-          type: gen_ai.client.inference
-        expect:
-          count: 1
-          attributes:
-            gen_ai.request.stream: true
-            gen_ai.response.time_to_first_chunk:
-              present: true
-            gen_ai.response.model: llama3.2
-            gen_ai.response.finish_reasons: [error]
-            gen_ai.input.messages:
-              present: true
-            gen_ai.output.messages:
-              present: true
-            error.type:
-              present: true
-      # The premature-close scenario is singled out by its seed: the mock
-      # ends the HTTP response cleanly without the final done chunk, so no
-      # exception path runs, but the generation ended unexpectedly: the
-      # finish reason falls back to "error", the span status is ERROR, and
-      # error.type carries the documented premature-close identifier next to
-      # the time to the chunk that arrived.
-      - match:
-          attributes:
-            gen_ai.operation.name: chat
-            gen_ai.request.seed: 53
-          type: gen_ai.client.inference
-        expect:
-          count: 1
-          attributes:
-            gen_ai.request.stream: true
-            gen_ai.response.time_to_first_chunk:
-              present: true
-            gen_ai.response.model: llama3.2
-            gen_ai.response.finish_reasons: [error]
-            error.type:
-              present: true
-      # The response-error scenario is singled out by its seed: the
-      # scenario-local mock rejects the request with HTTP 500, so the SDK
-      # raises ollama.ResponseError and error.type records its canonical
-      # exception type name next to the "error" finish reason.
-      - match:
-          attributes:
-            gen_ai.operation.name: chat
-            gen_ai.request.seed: 54
-          type: gen_ai.client.inference
-        expect:
-          count: 1
-          attributes:
-            gen_ai.response.finish_reasons: [error]
-            error.type: ResponseError
-      # The caller-close scenario is singled out by its seed: the caller
-      # stops consuming the stream after the first chunk with output, so per
-      # the finish-reason guidance the generation ends as "interrupted"
-      # without being marked as a failure.
-      - match:
-          attributes:
-            gen_ai.operation.name: chat
             gen_ai.request.seed: 55
           type: gen_ai.client.inference
         expect:
@@ -346,6 +235,124 @@ scenarios:
       # any generation exists.
       - match:
           attributes:
+            gen_ai.operation.name: embeddings
+            gen_ai.response.model: nomic-embed-text
+          type: gen_ai.client.embeddings
+        expect:
+          count: 1
+          attributes:
+            ollama.request.num_ctx: 2048      # The failure-path embeddings span points at a server that accepts no
+      # connections: the sanitized base URL and an error type.
+
+  failure:
+    run: env OLLAMA_SCENARIO_MODE=failure uv run --frozen --python 3.12 --project . python scenario.py
+    expected_violations:
+      - id: genai_expected_attribute_missing
+        context:
+          operation: chat
+          missing_attribute: gen_ai.response.model
+        reason: Failure-path operations have no successful response.
+      - id: genai_expected_attribute_missing
+        context:
+          operation: chat
+          missing_attribute: gen_ai.usage.input_tokens
+        reason: Failure-path operations return no token usage.
+      - id: genai_expected_attribute_missing
+        context:
+          operation: chat
+          missing_attribute: gen_ai.usage.output_tokens
+        reason: Failure-path operations return no token usage.
+      - id: genai_expected_attribute_missing
+        context:
+          operation: embeddings
+          missing_attribute: gen_ai.embeddings.dimension.count
+        reason: Failure-path operations fail before any embedding vector exists.
+      - id: genai_expected_attribute_missing
+        context:
+          operation: embeddings
+          missing_attribute: gen_ai.response.model
+        reason: Failure-path operations fail before any response exists.
+      - id: genai_expected_attribute_missing
+        context:
+          operation: embeddings
+          missing_attribute: gen_ai.usage.input_tokens
+        reason: Failure-path operations return no token usage.
+      - id: genai_expected_attribute_missing
+        context:
+          operation: text_completion
+          missing_attribute: gen_ai.response.model
+        reason: Failure-path operations fail before any response exists.
+      - id: genai_expected_attribute_missing
+        context:
+          operation: text_completion
+          missing_attribute: gen_ai.usage.input_tokens
+        reason: Failure-path operations return no token usage.
+      - id: genai_expected_attribute_missing
+        context:
+          operation: text_completion
+          missing_attribute: gen_ai.usage.output_tokens
+        reason: Failure-path operations return no token usage.
+    spans:
+      - match:
+          attributes:
+            gen_ai.operation.name: chat
+            gen_ai.request.seed: 49
+          type: gen_ai.client.inference
+        expect:
+          count: 1
+          attributes:
+            gen_ai.request.stream: true
+            gen_ai.response.time_to_first_chunk:
+              present: true
+            gen_ai.response.model: llama3.2
+            gen_ai.response.finish_reasons: [error]
+            gen_ai.input.messages:
+              present: true
+            gen_ai.output.messages:
+              present: true
+            error.type:
+              present: true
+      # The premature-close scenario is singled out by its seed: the mock
+      # ends the HTTP response cleanly without the final done chunk, so no
+      # exception path runs, but the generation ended unexpectedly: the
+      # finish reason falls back to "error", the span status is ERROR, and
+      # error.type carries the documented premature-close identifier next to
+      # the time to the chunk that arrived.
+      - match:
+          attributes:
+            gen_ai.operation.name: chat
+            gen_ai.request.seed: 53
+          type: gen_ai.client.inference
+        expect:
+          count: 1
+          attributes:
+            gen_ai.request.stream: true
+            gen_ai.response.time_to_first_chunk:
+              present: true
+            gen_ai.response.model: llama3.2
+            gen_ai.response.finish_reasons: [error]
+            error.type:
+              present: true
+      # The response-error scenario is singled out by its seed: the
+      # scenario-local mock rejects the request with HTTP 500, so the SDK
+      # raises ollama.ResponseError and error.type records its canonical
+      # exception type name next to the "error" finish reason.
+      - match:
+          attributes:
+            gen_ai.operation.name: chat
+            gen_ai.request.seed: 54
+          type: gen_ai.client.inference
+        expect:
+          count: 1
+          attributes:
+            gen_ai.response.finish_reasons: [error]
+            error.type: ResponseError
+      # The caller-close scenario is singled out by its seed: the caller
+      # stops consuming the stream after the first chunk with output, so per
+      # the finish-reason guidance the generation ends as "interrupted"
+      # without being marked as a failure.
+      - match:
+          attributes:
             gen_ai.operation.name: text_completion
             server.port: 1
           type: gen_ai.client.inference
@@ -373,16 +380,6 @@ scenarios:
       # The successful embeddings span carries the num_ctx, num_batch,
       # num_gpu, and main_gpu request options and the native Ollama
       # response timings.
-      - match:
-          attributes:
-            gen_ai.operation.name: embeddings
-            gen_ai.response.model: nomic-embed-text
-          type: gen_ai.client.embeddings
-        expect:
-          count: 1
-          attributes:
-            ollama.request.num_ctx: 2048      # The failure-path embeddings span points at a server that accepts no
-      # connections: the sanitized base URL and an error type.
       - match:
           attributes:
             gen_ai.operation.name: embeddings
