@@ -98,3 +98,23 @@ These are all **success path** tests — they should go in the success scenario.
 - [ ] Testing: failure mode
 - [ ] Testing: full conformance
 - [ ] Regeneration: data.json, reports, docs
+
+## Update (2026-12-22)
+
+### Iteration 1 Complete
+- Added `partial` mode to `OLLAMA_SCENARIO_MODE`
+- Moved MIXED block scenarios (seeds 49, 53, 54) to `partial` block in `main()`
+- Success mode now produces only API-limitation violations (3)
+- Failure mode produces failure-path scenarios only
+- Partial mode produces "partial success" scenarios only
+
+### Remaining Work
+- conformation.yaml split into 3 scenarios (success, failure, partial)
+- Match block assignment: 20 blocks need to be assigned to correct scenario
+- CI matrix update for new scenario names
+
+### Decision Point
+Approach 4 is complex due to MIXED blocks. Consider:
+- Option A: Full 3-scenario split (most correct, most complex)
+- Option B: 2-scenario split with MIXED → failure (simpler, semantically odd)
+- Option C: Keep current expected_violations approach (already works)
