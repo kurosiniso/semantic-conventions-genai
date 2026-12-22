@@ -2217,7 +2217,7 @@ def run_chat_streaming_failure():
 
 def main():
     mode = os.environ.get("OLLAMA_SCENARIO_MODE", "both")
-    assert mode in ("success", "failure", "both"), f"Invalid mode: {mode}"
+    assert mode in ("success", "failure", "partial", "both"), f"Invalid mode: {mode}"
 
     print(f"=== Reference Implementation: Ollama (mode: {mode}) ===")
 
@@ -2239,11 +2239,16 @@ def main():
         run_chat_cached_prompt()
         run_chat_streaming_tools()
         run_chat_streaming_tools(seed=52, capture_mode=None)
+        run_chat_streaming(client, MOCK_BASE_URL, caller_close_after=1, seed=55)
+        run_chat(client, MOCK_BASE_URL, num_predict=-1, seed=56, label="chat completion with negative num_predict sentinel")
+
+    if mode in ("partial", "both"):
+        # Partial-success scenarios: the operation starts successfully
+        # (response.model is set) but then fails (error.type is set).
+        # These produce spans with both success and failure attributes.
         run_chat_streaming_failure()
         run_chat_streaming_premature_close()
-        run_chat_streaming(client, MOCK_BASE_URL, caller_close_after=1, seed=55)
         run_chat_response_error()
-        run_chat(client, MOCK_BASE_URL, num_predict=-1, seed=56, label="chat completion with negative num_predict sentinel")
 
     if mode in ("failure", "both"):
         failing_client = ollama.Client(host=UNREACHABLE_BASE_URL)
