@@ -2,6 +2,22 @@ name: Ollama sync
 
 on:
   workflow_dispatch:
+    inputs:
+      skip_merge:
+        description: 'Skip upstream merge (regen only)'
+        required: false
+        default: false
+        type: boolean
+      skip_regen:
+        description: 'Skip regeneration (merge only)'
+        required: false
+        default: false
+        type: boolean
+      skip_scenario:
+        description: 'Skip running the Ollama scenario'
+        required: false
+        default: false
+        type: boolean
 
 permissions: {}
 
@@ -21,17 +37,17 @@ jobs:
         with:
           ref: feat/ollama-v3
           fetch-depth: 0
-          persist-credentials: false
+          persist-credentials: true
 
-      - name: Configure git with token
+      - name: Configure git identity
         run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git config --global http.https://github.com/.extraheader "AUTHORIZATION: basic $(echo -n "x-access-token:${GITHUB_TOKEN}" | base64)"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
 
       - name: Merge upstream main
+        if: ${{ !inputs.skip_merge }}
         run: |
-          git remote add upstream https://github.com/open-telemetry/semantic-conventions-genai.git
+          git remote add upstream https://github.com/open-telemetry/semantic-conventions-genai.git 2>/dev/null || true
           git fetch upstream main
           if git merge --no-ff --no-commit upstream/main; then
             echo "merge prepared without conflicts"
@@ -46,6 +62,7 @@ jobs:
           fi
 
       - name: Resolve generated file overlap
+        if: ${{ !inputs.skip_merge }}
         run: |
           git checkout upstream/main -- reference/README.md reference/reports
           git checkout HEAD -- .github/workflows
@@ -56,38 +73,49 @@ jobs:
           fi
 
       - name: Commit the merge
+        if: ${{ !inputs.skip_merge }}
         run: |
           git add -A
           git commit -m "merge: sync feat/ollama-v3 with upstream main"
 
       - name: Load shared version pins
         id: versions
+        if: ${{ !inputs.skip_regen }}
         uses: $/.github/actions/load-version-pins
 
       - name: Install Weaver
+        if: ${{ !inputs.skip_regen }}
         uses: open-telemetry/weaver/.github/actions/setup-weaver@f8e1b42fbd1e09df5263c26b7df6011eaafd454d
         with:
           version: '${{ steps.versions.outputs.weaver_version }}'
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Setup uv
+        if: ${{ !inputs.skip_regen }}
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: "reference/**/uv.lock"
 
-      - uses: $/.github/actions/setup-reference-tooling
+      - name: Setup reference tooling
+        if: ${{ !inputs.skip_regen }}
+        uses: $/.github/actions/setup-reference-tooling
 
       - name: Regenerate the model docs
+        if: ${{ !inputs.skip_regen }}
         run: make generate-all
 
       - name: Run the Ollama scenario
+        if: ${{ !inputs.skip_regen && !inputs.skip_scenario }}
         working-directory: reference
         run: uv run run-scenario ollama
 
       - name: Regenerate the reference reports
+        if: ${{ !inputs.skip_regen }}
         working-directory: reference
         run: uv run --locked update-reports
 
       - name: Commit the regeneration
+        if: ${{ !inputs.skip_regen }}
         run: |
           git add -A
           if git diff --cached --quiet; then
@@ -97,4 +125,4 @@ jobs:
           git commit -m "chore(reference/ollama): regenerate after upstream sync"
 
       - name: Push to the PR branch
-        run: git push https://x-access-token:${GITHUB_TOKEN}@github.com/kurosiniso/semantic-conventions-genai.git HEAD:feat/ollama-v3
+        run: git push origin HEAD:feat/ollama-v3
