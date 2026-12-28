@@ -7,6 +7,13 @@ on:
     branches: [main]
   merge_group:
   workflow_call:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch or tag to run CI on'
+        required: true
+        default: 'feat/ollama-v3'
+        type: string
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
