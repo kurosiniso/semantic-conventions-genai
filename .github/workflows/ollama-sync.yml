@@ -3,20 +3,30 @@ name: Ollama sync
 on:
   workflow_dispatch:
     inputs:
-      skip_merge:
-        description: 'Skip upstream merge (regen only)'
+      merge:
+        description: 'Merge upstream main into feat/ollama-v3'
+        required: false
+        default: true
+        type: boolean
+      lock:
+        description: 'Regenerate uv.lock'
         required: false
         default: false
         type: boolean
-      skip_regen:
-        description: 'Skip regeneration (merge only)'
+      docs:
+        description: 'Regenerate generated docs'
         required: false
-        default: false
+        default: true
         type: boolean
-      skip_scenario:
-        description: 'Skip running the Ollama scenario'
+      scenario:
+        description: 'Run scenario and regenerate data.json'
         required: false
-        default: false
+        default: true
+        type: boolean
+      reports:
+        description: 'Regenerate reports'
+        required: false
+        default: true
         type: boolean
 
 permissions: {}
@@ -45,7 +55,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
       - name: Merge upstream main
-        if: ${{ !inputs.skip_merge }}
+        if: ${{ inputs.merge }}
         run: |
           git remote add upstream https://github.com/open-telemetry/semantic-conventions-genai.git 2>/dev/null || true
           git fetch upstream main
@@ -62,7 +72,7 @@ jobs:
           fi
 
       - name: Resolve generated file overlap
-        if: ${{ !inputs.skip_merge }}
+        if: ${{ inputs.merge }}
         run: |
           git checkout upstream/main -- reference/README.md reference/reports
           git checkout HEAD -- .github/workflows
@@ -73,53 +83,56 @@ jobs:
           fi
 
       - name: Commit the merge
-        if: ${{ !inputs.skip_merge }}
+        if: ${{ inputs.merge }}
         run: |
           git add -A
           git commit -m "merge: sync feat/ollama-v3 with upstream main"
 
       - name: Load shared version pins
         id: versions
-        if: ${{ !inputs.skip_regen }}
+        if: ${{ inputs.docs || inputs.scenario || inputs.reports }}
         uses: $/.github/actions/load-version-pins
 
       - name: Install Weaver
-        if: ${{ !inputs.skip_regen }}
+        if: ${{ inputs.docs || inputs.scenario || inputs.reports }}
         uses: open-telemetry/weaver/.github/actions/setup-weaver@f8e1b42fbd1e09df5263c26b7df6011eaafd454d
         with:
           version: '${{ steps.versions.outputs.weaver_version }}'
 
       - name: Setup uv
-        if: ${{ !inputs.skip_regen }}
+        if: ${{ inputs.lock || inputs.docs || inputs.scenario || inputs.reports }}
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: "reference/**/uv.lock"
 
       - name: Setup reference tooling
-        if: ${{ !inputs.skip_regen }}
+        if: ${{ inputs.docs || inputs.scenario || inputs.reports }}
         uses: $/.github/actions/setup-reference-tooling
 
+      - name: Regenerate uv.lock
+        if: ${{ inputs.lock }}
+        run: uv lock --project reference/scenarios/ollama
+
       - name: Regenerate the model docs
-        if: ${{ !inputs.skip_regen }}
+        if: ${{ inputs.docs }}
         run: make generate-all
 
       - name: Run the Ollama scenario
-        if: ${{ !inputs.skip_regen && !inputs.skip_scenario }}
+        if: ${{ inputs.scenario }}
         working-directory: reference
-        run: uv run run-scenario ollama
+        run: uv run --locked run-scenario ollama
 
       - name: Regenerate the reference reports
-        if: ${{ !inputs.skip_regen }}
+        if: ${{ inputs.reports }}
         working-directory: reference
         run: uv run --locked update-reports
 
-      - name: Commit the regeneration
-        if: ${{ !inputs.skip_regen }}
+      - name: Commit changes
         run: |
           git add -A
           if git diff --cached --quiet; then
-            echo "No regeneration changes"
+            echo "No changes"
             exit 0
           fi
           git commit -m "chore(reference/ollama): regenerate after upstream sync"
