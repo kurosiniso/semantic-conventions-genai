@@ -17,9 +17,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "## Stabilization Wave Watch $(date -u +%Y-%m-%d)" >> "$GITHUB_STEP_SUMMARY"
-          for q in 'repo:open-telemetry/semantic-conventions-genai is:pr label:"stabilization wave"' 'repo:open-telemetry/semantic-conventions-genai is:pr ollama in:title'; do
-            echo "### $q" >> "$GITHUB_STEP_SUMMARY"
-            gh search prs "$q" --limit 10 --json number,title,state,url \
-              --template '{{range .}}- #{{.number}} [{{.state}}] {{.title}} ({{.url}}){{"\n"}}{{end}}' \
-              >> "$GITHUB_STEP_SUMMARY"
-          done
+          echo "### Stabilization wave PRs" >> "$GITHUB_STEP_SUMMARY"
+          gh api -X GET search/issues \
+            -f q='repo:open-telemetry/semantic-conventions-genai is:pr label:"stabilization wave"' \
+            -f per_page=10 \
+            --jq '.items[] | "- #\(.number) [\(.state)] \(.title) (\(.html_url))"' \
+            >> "$GITHUB_STEP_SUMMARY"
+          echo "### Ollama-relevant PRs" >> "$GITHUB_STEP_SUMMARY"
+          gh api -X GET search/issues \
+            -f q='repo:open-telemetry/semantic-conventions-genai is:pr ollama in:title' \
+            -f per_page=10 \
+            --jq '.items[] | "- #\(.number) [\(.state)] \(.title) (\(.html_url))"' \
+            >> "$GITHUB_STEP_SUMMARY"
