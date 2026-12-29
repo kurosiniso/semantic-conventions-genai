@@ -1,4 +1,4 @@
-name: Ollama sync
+name: Ollama PR Utility
 
 on:
   workflow_dispatch:
@@ -32,7 +32,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: ollama-sync
+  group: ollama-pr-utility
   cancel-in-progress: false
 
 jobs:
