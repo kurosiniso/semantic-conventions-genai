@@ -1,0 +1,26 @@
+name: Stabilization Watch
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Track upcoming PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "## Stabilization Wave Watch $(date -u +%Y-%m-%d)" >> "$GITHUB_STEP_SUMMARY"
+          for q in 'label:"stabilization wave"' 'ollama in:title'; do
+            echo "### $q" >> "$GITHUB_STEP_SUMMARY"
+            gh search prs --repo open-telemetry/semantic-conventions-genai \
+              --query "$q" --limit 10 --json number,title,state,url \
+              --template '{{range .}}- #{{.number}} [{{.state}}] {{.title}} ({{.url}}){{"\n"}}{{end}}' \
+              >> "$GITHUB_STEP_SUMMARY"
+          done
