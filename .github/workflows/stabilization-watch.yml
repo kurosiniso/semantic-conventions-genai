@@ -17,10 +17,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "## Stabilization Wave Watch $(date -u +%Y-%m-%d)" >> "$GITHUB_STEP_SUMMARY"
-          for q in 'label:"stabilization wave"' 'ollama in:title'; do
+          for q in 'repo:open-telemetry/semantic-conventions-genai is:pr label:"stabilization wave"' 'repo:open-telemetry/semantic-conventions-genai is:pr ollama in:title'; do
             echo "### $q" >> "$GITHUB_STEP_SUMMARY"
-            gh search prs --repo open-telemetry/semantic-conventions-genai \
-              --query "$q" --limit 10 --json number,title,state,url \
+            gh search prs --query "$q" --limit 10 --json number,title,state,url \
               --template '{{range .}}- #{{.number}} [{{.state}}] {{.title}} ({{.url}}){{"\n"}}{{end}}' \
               >> "$GITHUB_STEP_SUMMARY"
           done
