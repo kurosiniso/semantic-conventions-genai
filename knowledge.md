@@ -507,3 +507,38 @@ Scheduled knowledge base update
 
 Wave-20261228 (2026-12-28):
 Scheduled knowledge base update
+
+Wave-49 (2026-12-28, CI via workflow_dispatch + workflow consolidation + systematic loop):
+
+## CI Process via workflow_dispatch + Copilot Connector
+
+Problem solved: Fork PR #1 had merge conflicts. Solution: trigger CI directly on feat/ollama-v3 via workflow_dispatch.
+
+Implementation:
+1. Added workflow_dispatch trigger to ci.yml with ref input
+2. Updated all 8 checkout steps: ref: ${{ inputs.ref || github.ref }}
+3. Fixed concurrency group to include event_name
+
+Usage via Copilot connector: actions_run_trigger with method=run_workflow, workflow_id=ci.yml, ref=main, inputs={ref: feat/ollama-v3}
+
+Verified: CI run 52381615260 SUCCESS on feat/ollama-v3.
+
+## Workflow Consolidation
+
+Merged ollama-regen.yml into ollama-sync.yml, removed auto-sync.yml:
+- ollama-sync.yml (unified): inputs merge, lock, docs, scenario, reports
+- Removed: ollama-regen.yml (redundant), auto-sync.yml (8/20)
+- Remaining: ci.yml, ollama-sync.yml, pr-watch.yml, vibe-info-update.yml
+
+Commits: 49cd8d68 + 9bd98c56
+
+## Systematic Loop for Sync Operations
+
+1. Check state: git fetch upstream, compare branches
+2. Report to user: Show delta and impact
+3. User decides: Approve sync, choose options
+4. Do the work: Trigger ollama-sync.yml via connector
+5. Test with fork CI: Trigger ci.yml via workflow_dispatch
+6. Debug if CI rejects: Fix and re-trigger
+7. Commit on PR: Auto-committed by workflow
+8. Update knowledge file: Append wave entry
