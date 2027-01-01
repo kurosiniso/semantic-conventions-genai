@@ -554,3 +554,7 @@ Scheduled knowledge base update
 
 Wave-20261231 (2026-12-31):
 Scheduled knowledge base update
+
+
+Wave-20270101 (2027-01-01):
+Scheduled knowledge base update
