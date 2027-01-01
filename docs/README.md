@@ -79,6 +79,7 @@ See [Evaluation](/docs/gen-ai/evaluation.md) for Generative AI evaluation result
 * [Anthropic](/docs/anthropic/README.md)
 * [Azure AI Inference](/docs/azure/README.md)
 * [AWS Bedrock](/docs/aws/README.md)
+* [Ollama](/docs/ollama/README.md)
 * [OpenAI](/docs/openai/README.md)
 
 ## Attributes shared across operations
@@ -363,6 +364,19 @@ sum(gen_ai.usage.input_tokens)
 > same tokens, as can inference spans at different layers of the infrastructure.
 > A `fetch_response` span can report the same usage as another fetch of that
 > response or as the original inference span.
+
+For example, in a trace where a coordinator delegates to a specialist:
+
+```text
+invoke_agent coordinator      (150 input tokens, own calls only)
+├── chat                      (70 input tokens)
+├── invoke_agent specialist   (50 input tokens)
+│   └── chat                  (50 input tokens)
+└── chat                      (80 input tokens)
+```
+
+Sum `chat` spans for the trace total (200), or use `invoke_agent` spans for a
+per-agent breakdown (150 and 50). Summing all spans double-counts them (400).
 
 ## Inference token metrics
 
